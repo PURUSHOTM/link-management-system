@@ -7,8 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { Edit, Trash2, Plus, ExternalLink, Globe, Shield, Users, Link, Loader2, AlertCircle, Search } from 'lucide-react'
+import { Edit, Trash2, Plus, ExternalLink, Globe, Shield, Users, Link, Loader2, AlertCircle, Search, Truck } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { toast } from 'sonner'
 
 import { initializeApp } from 'firebase/app'
 import { 
@@ -32,7 +33,8 @@ const db = getFirestore(app)
 const categories = [
   { key: 'index', label: 'Index', icon: Globe, color: 'from-blue-500 to-blue-600' },
   { key: 'screening', label: 'Screening', icon: Shield, color: 'from-emerald-500 to-emerald-600' },
-  { key: 'social media', label: 'Social Media', icon: Users, color: 'from-purple-500 to-purple-600' }
+  { key: 'social media', label: 'Social Media', icon: Users, color: 'from-purple-500 to-purple-600' },
+  { key: 'delivery', label: 'Delivery', icon: Truck, color: 'from-orange-500 to-orange-600' }
 ]
 
 export default function LinkManager() {
@@ -46,6 +48,7 @@ export default function LinkManager() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+
 
   const activeConfig = categories.find(cat => cat.key === activeCategory)
   const ActiveIcon = activeConfig?.icon || Globe
@@ -111,6 +114,7 @@ export default function LinkManager() {
           ...formData,
           updatedAt: serverTimestamp()
         })
+        toast.success('Link updated successfully!')
       } else {
         await addDoc(collection(db, 'links'), {
           ...formData,
@@ -118,6 +122,7 @@ export default function LinkManager() {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         })
+        toast.success('Link added successfully!')
       }
       
       setFormData({ title: '', url: '' })
@@ -125,6 +130,7 @@ export default function LinkManager() {
       setIsAddDialogOpen(false)
       setError(null)
     } catch (err) {
+      toast.error(`Failed to ${editingItem ? 'update' : 'add'} link`)
       setError(`Failed to ${editingItem ? 'update' : 'add'} link`)
     } finally {
       setSaving(false)
@@ -143,9 +149,11 @@ export default function LinkManager() {
     try {
       setSaving(true)
       await deleteDoc(doc(db, 'links', deletingItem.id))
+      toast.success('Link deleted successfully!')
       setDeletingItem(null)
       setError(null)
     } catch (err) {
+      toast.error('Failed to delete link')
       setError('Failed to delete link')
     } finally {
       setSaving(false)
@@ -168,8 +176,7 @@ export default function LinkManager() {
   }
 
   const filteredLinks = categoryData[activeCategory]?.filter(item =>
-    item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.url.toLowerCase().includes(searchTerm.toLowerCase())
+    item.title.toLowerCase().includes(searchTerm.toLowerCase())
   ) || []
 
   if (loading) {
@@ -262,12 +269,14 @@ export default function LinkManager() {
                 <div className="relative flex-1 md:w-64">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <Input
-                    placeholder="Search links..."
+                    placeholder="Search by title..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-10 h-11 bg-white/80 backdrop-blur-sm"
                   />
                 </div>
+                
+
                 
                 {/* Add Button */}
                 <Dialog open={isAddDialogOpen} onOpenChange={(open) => {
@@ -331,9 +340,9 @@ export default function LinkManager() {
           </CardHeader>
           
           <CardContent className="px-4 md:px-6 pb-6">
-            {/* Links Grid */}
+            {/* Links Display */}
             {filteredLinks.length > 0 ? (
-              <div className="grid gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {filteredLinks.map((item, index) => (
                   <Card key={item.id} className="group hover:shadow-lg transition-all duration-300 border hover:border-slate-300 bg-gradient-to-r from-white to-slate-50 cursor-pointer" onClick={() => handleLinkClick(item.url)}>
                     <CardContent className="p-4">
@@ -347,20 +356,15 @@ export default function LinkManager() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
                             <h3 className="font-semibold text-slate-800 truncate">{item.title}</h3>
-                            <Badge variant="secondary" className="text-xs">
+                            {/* <Badge variant="secondary" className="text-xs">
                               {activeCategory}
-                            </Badge>
+                            </Badge> */}
                             <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-blue-500 transition-colors" />
                           </div>
-                          <div className="flex items-center gap-2 text-sm text-slate-500">
-                            <ExternalLink className="w-3 h-3 flex-shrink-0" />
-                            <span className="truncate group-hover:text-blue-600 transition-colors">
-                              {item.url}
-                            </span>
-                          </div>
+                          {/* URL is hidden from UI but link remains clickable */}
                         </div>
                         
-                        <div className="flex gap-2 opacity-0 md:opacity-100 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                           <Button
                             variant="ghost"
                             size="sm"
@@ -436,7 +440,7 @@ export default function LinkManager() {
                   </p>
                   <div className="bg-white rounded p-3 border">
                     <p className="font-medium text-slate-800 mb-1">{deletingItem.title}</p>
-                    <p className="text-sm text-slate-500 truncate">{deletingItem.url}</p>
+                    <p className="text-sm text-slate-500">Link will be removed</p>
                   </div>
                 </div>
                 
